@@ -1,0 +1,52 @@
+# Dépendances
+node_modules/
+npm-debug.log
+yarn-error.log
+pnpm-debug.log
+lerna-debug.log
+
+# Build
+dist/
+build/
+out/
+
+# Variables d'environnement
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+logs/
+*.log
+
+# Base de données
+*.db
+*.sqlite
+*.sqlite3
+
+# Prisma
+.env.local
+
+# Cache
+.cache/
+.eslintcache
+
+# Fichiers temporaires
+tmp/
+temp/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Fichiers de développement
+.dev/
+dev.json

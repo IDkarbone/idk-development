@@ -1,0 +1,372 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String   @id
+  discordId         String   @unique
+  username          String
+  email             String?  @unique
+  avatar            String?
+  isPremium         Boolean  @default(false)
+  premiumExpiresAt  DateTime?
+  role              String   @default("user")
+  language          String   @default("fr")
+  theme             String   @default("dark")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  tickets           Ticket[]
+  reviews           Review[]
+  quotes            Quote[]
+  orders            Order[]
+  warnings          Warning[]
+  logs              Log[]
+  sessions          Session[]
+
+  @@index([discordId])
+  @@index([email])
+}
+
+model Guild {
+  id                String   @id
+  guildId           String   @unique
+  name              String
+  icon              String?
+  ownerId           String
+  memberCount       Int      @default(0)
+  isVerified        Boolean  @default(false)
+  isPremium         Boolean  @default(false)
+  premiumExpiresAt  DateTime?
+  prefix            String   @default("!")
+  language          String   @default("fr")
+  
+  // Configuration
+  ticketsCategoryId String?
+  supportRoleId     String?
+  logChannelId      String?
+  modLogChannelId   String?
+  reviewChannelId   String?
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  tickets           Ticket[]
+  config            GuildConfig?
+  permissions       Permission[]
+  logs              Log[]
+
+  @@index([guildId])
+}
+
+model GuildConfig {
+  id                String   @id @default(cuid())
+  guildId           String   @unique
+  
+  // Moderation
+  autoModerationEnabled Boolean @default(true)
+  antiSpamEnabled     Boolean @default(true)
+  antiLinkEnabled     Boolean @default(true)
+  antiRaidEnabled     Boolean @default(true)
+  captchaEnabled      Boolean @default(true)
+  
+  // Messages
+  welcomeMessage    String?
+  rulesMessage      String?
+  
+  // Roles
+  muteRoleId        String?
+  kickCount         Int     @default(3)
+  banCount          Int     @default(5)
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  guild             Guild   @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+  @@index([guildId])
+}
+
+model Permission {
+  id                String   @id @default(cuid())
+  guildId           String
+  roleId            String
+  permissionType    String   // admin, support, developer, client, manager
+  permissions       String   // JSON serialized permissions
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  guild             Guild   @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+  @@unique([guildId, roleId, permissionType])
+  @@index([guildId])
+  @@index([roleId])
+}
+
+model Ticket {
+  id                String   @id @default(cuid())
+  ticketId          String   @unique
+  guildId           String
+  userId            String
+  channelId         String?
+  subject           String
+  category          String   // FiveM Development, Web Development, Support, etc.
+  description       String   @db.LongText
+  status            String   @default("open") // open, closed, locked, archived
+  priority          String   @default("normal") // low, normal, high, urgent
+  assignedTo        String?
+  
+  // Stats
+  createdAt         DateTime @default(now())
+  closedAt          DateTime?
+  responseTime      Int?     // in seconds
+  resolutionTime    Int?     // in seconds
+  
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  guild             Guild   @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  members           TicketMember[]
+  messages          TicketMessage[]
+  history           TicketHistory[]
+  transcript        TicketTranscript?
+
+  @@index([guildId])
+  @@index([userId])
+  @@index([status])
+  @@index([category])
+  @@index([priority])
+}
+
+model TicketMember {
+  id                String   @id @default(cuid())
+  ticketId          String
+  userId            String
+  addedAt           DateTime @default(now())
+
+  ticket            Ticket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@unique([ticketId, userId])
+  @@index([ticketId])
+}
+
+model TicketMessage {
+  id                String   @id @default(cuid())
+  ticketId          String
+  messageId         String   @unique
+  userId            String
+  content           String   @db.LongText
+  attachments       String?  // JSON array of attachment URLs
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  ticket            Ticket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@index([messageId])
+}
+
+model TicketHistory {
+  id                String   @id @default(cuid())
+  ticketId          String
+  action            String   // opened, closed, locked, assigned, etc.
+  performedBy       String
+  details           String?  @db.LongText
+  createdAt         DateTime @default(now())
+
+  ticket            Ticket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+}
+
+model TicketTranscript {
+  id                String   @id @default(cuid())
+  ticketId          String   @unique
+  htmlContent       String   @db.LongText
+  pdfUrl            String?
+  downloadCount     Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  ticket            Ticket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id                String   @id @default(cuid())
+  userId            String
+  rating            Int      // 1-5 stars
+  comment           String   @db.LongText
+  isPublished       Boolean  @default(false)
+  publishedAt       DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isPublished])
+}
+
+model Quote {
+  id                String   @id @default(cuid())
+  quoteId           String   @unique
+  userId            String
+  projectName       String
+  projectType       String   // FiveM Development, Web Development, etc.
+  framework         String?
+  budget            Decimal  @db.Decimal(10, 2)
+  description       String   @db.LongText
+  deadline          DateTime?
+  status            String   @default("pending") // pending, sent, accepted, rejected
+  ticketId          String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Order {
+  id                String   @id @default(cuid())
+  orderId           String   @unique
+  userId            String
+  totalAmount       Decimal  @db.Decimal(10, 2)
+  status            String   @default("pending") // pending, completed, failed, refunded
+  paymentMethod     String?
+  tebexOrderId      String?  @unique
+  items             String   @db.LongText // JSON array of order items
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  completedAt       DateTime?
+
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoice           Invoice?
+
+  @@index([userId])
+  @@index([status])
+  @@index([tebexOrderId])
+}
+
+model Invoice {
+  id                String   @id @default(cuid())
+  invoiceNumber     String   @unique
+  orderId           String   @unique
+  pdfUrl            String?
+  isPaid            Boolean  @default(false)
+  paidAt            DateTime?
+  dueDate           DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  order             Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model Product {
+  id                String   @id @default(cuid())
+  name              String
+  description       String?  @db.LongText
+  price             Decimal  @db.Decimal(10, 2)
+  tebexProductId    String?  @unique
+  category          String
+  isActive          Boolean  @default(true)
+  image             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([category])
+  @@index([isActive])
+}
+
+model Promotion {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  discountType      String   // percentage, fixed
+  discountValue     Decimal  @db.Decimal(10, 2)
+  maxUses           Int?
+  currentUses       Int      @default(0)
+  expiresAt         DateTime?
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([code])
+  @@index([isActive])
+}
+
+model Warning {
+  id                String   @id @default(cuid())
+  userId            String
+  guildId           String
+  reason            String
+  moderator         String
+  warnCount         Int
+  createdAt         DateTime @default(now())
+  expireAt          DateTime?
+
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([guildId])
+}
+
+model Log {
+  id                String   @id @default(cuid())
+  guildId           String
+  userId            String?
+  type              String   // message, edit, delete, ticket, ban, kick, etc.
+  action            String
+  details           String?  @db.LongText
+  severity          String   @default("info") // info, warning, error
+  createdAt         DateTime @default(now())
+
+  guild             Guild   @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+  user              User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([guildId])
+  @@index([userId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+model Session {
+  id                String   @id @default(cuid())
+  userId            String
+  token             String   @unique
+  expiresAt         DateTime
+  createdAt         DateTime @default(now())
+
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+model Statistic {
+  id                String   @id @default(cuid())
+  date              DateTime @default(now())
+  totalClients      Int      @default(0)
+  totalTickets      Int      @default(0)
+  totalCommands     Int      @default(0)
+  revenue           Decimal  @db.Decimal(15, 2) @default(0)
+  totalServers      Int      @default(0)
+  totalMembers      Int      @default(0)
+  avgResponseTime   Int      @default(0)
+  uptime            Int      @default(0)
+
+  @@index([date])
+}

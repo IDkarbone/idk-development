@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: idk-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: idk_development
+      MYSQL_USER: ${DB_USER:-idk_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-idk_password}
+    ports:
+      - '3306:3306'
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - idk-network
+
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: idk-bot
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: mysql://${DB_USER:-idk_user}:${DB_PASSWORD:-idk_password}@mysql:3306/idk_development
+      DISCORD_TOKEN: ${DISCORD_TOKEN}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET}
+      GUILD_ID: ${GUILD_ID}
+      DASHBOARD_URL: ${DASHBOARD_URL}
+      DASHBOARD_PORT: 3000
+      API_PORT: 3001
+      TEBEX_API_KEY: ${TEBEX_API_KEY}
+      TEBEX_WEBHOOK_SECRET: ${TEBEX_WEBHOOK_SECRET}
+      SESSION_SECRET: ${SESSION_SECRET}
+      OAUTH2_REDIRECT_URI: ${OAUTH2_REDIRECT_URI}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+      - '3001:3001'
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - idk-network
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  idk-network:
+    driver: bridge
